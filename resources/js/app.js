@@ -1,11 +1,73 @@
-
 import { XenditComponents } from "xendit-components-web";
 
 document.addEventListener("DOMContentLoaded", () => {
+
+    // ==========================================
+    // 1. PEMERIKSAAN STATUS PEMBAYARAN
+    // ==========================================
+
+    const statusElement = document.querySelector(
+        "[data-payment-status-url]"
+    );
+
+    if (statusElement) {
+        const statusUrl = statusElement.dataset.paymentStatusUrl;
+
+        let checkingStatus = false;
+        let paymentStatusInterval = null;
+
+        async function checkPaymentStatus() {
+            if (checkingStatus) return;
+
+            checkingStatus = true;
+
+            try {
+                const response = await fetch(statusUrl, {
+                    method: "GET",
+                    headers: {
+                        Accept: "application/json",
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error("Gagal memeriksa status pembayaran.");
+                }
+
+                const data = await response.json();
+
+                console.log("STATUS PEMBAYARAN:", data);
+
+                if (
+                    data.booking_status === "Paid" &&
+                    data.payment_status === "Success"
+                ) {
+                    clearInterval(paymentStatusInterval);
+                    window.location.reload();
+                }
+            } catch (error) {
+                console.error("GAGAL CEK STATUS:", error);
+            } finally {
+                checkingStatus = false;
+            }
+        }
+
+        checkPaymentStatus();
+
+        paymentStatusInterval = setInterval(
+            checkPaymentStatus,
+            3000
+        );
+    }
+
+    // ==========================================
+    // 2. XENDIT CHANNEL PICKER
+    // ==========================================
+
     const checkoutElement = document.querySelector(
         "[data-xendit-checkout]"
     );
 
+    // Halaman tanpa Channel Picker tetap menjalankan polling.
     if (!checkoutElement) return;
 
     const componentsSdkKey = checkoutElement.dataset.sdkKey;
@@ -14,172 +76,96 @@ document.addEventListener("DOMContentLoaded", () => {
         "xendit-payment-container"
     );
 
-    const submitButton = document.getElementById(
-        "xendit-submit-button"
+    const paymentChannelInput = document.getElementById(
+        "xendit-payment-channel"
+    );
+
+    const continueButton = document.getElementById(
+        "xendit-continue-button"
     );
 
     const paymentMessage = document.getElementById(
         "xendit-payment-message"
     );
 
-    if (!componentsSdkKey || !paymentContainer ||
-        !submitButton || !paymentMessage) {
-        console.error("Elemen checkout tidak lengkap.");
+    const channelForm = document.getElementById(
+        "xendit-channel-form"
+    );
+
+    if (
+        !componentsSdkKey ||
+        !paymentContainer ||
+        !paymentChannelInput ||
+        !continueButton ||
+        !paymentMessage ||
+        !channelForm
+    ) {
+        console.error("Elemen checkout Xendit tidak lengkap.");
         return;
     }
 
-    // ==========================================
-// PEMERIKSAAN STATUS PEMBAYARAN OTOMATIS
-// ==========================================
-
-const statusUrl = checkoutElement.dataset.statusUrl;
-
-if (!statusUrl) {
-    console.error("URL pemeriksaan pembayaran tidak ditemukan.");
-    return;
-}
-
-let checkingStatus = false;
-
-async function checkPaymentStatus() {
-    if (checkingStatus) return;
-
-    checkingStatus = true;
-
     try {
-        const response = await fetch(statusUrl, {
-            method: "GET",
-            headers: {
-                "Accept": "application/json"
-            }
-        });
-
-        if (!response.ok) {
-            throw new Error("Gagal memeriksa status pembayaran.");
-        }
-
-        const data = await response.json();
-
-        console.log("STATUS PEMBAYARAN:", data);
-
-        if (
-            data.booking_status === "Paid" &&
-            data.payment_status === "Success"
-        ) {
-            paymentMessage.textContent =
-                "Pembayaran berhasil! Mengarahkan ke tiket...";
-
-            submitButton.disabled = true;
-
-            clearInterval(paymentStatusInterval);
-
-            window.location.href = data.ticket_url;
-        }
-
-    } catch (error) {
-        console.error("GAGAL CEK STATUS:", error);
-
-    } finally {
-        checkingStatus = false;
-    }
-}
-
-// Periksa langsung saat halaman dibuka.
-checkPaymentStatus();
-
-// Periksa kembali setiap 3 detik.
-const paymentStatusInterval = setInterval(
-    checkPaymentStatus,
-    3000
-);
-
-    try {
-        console.log("MEMBUAT INSTANCE XENDIT");
-
         const components = new XenditComponents({
             componentsSdkKey,
         });
 
-        console.log("INSTANCE XENDIT BERHASIL DIBUAT");
+        // Dengarkan perubahan pilihan kanal pembayaran.
+        components.addEventListener(
+            "current-channel-changed",
+            (event) => {
+                const channelCode = event.channelCode;
 
-        // Event kesiapan pembayaran.
-        components.addEventListener("submission-ready", () => {
-            console.log("PEMBAYARAN SIAP");
+                paymentChannelInput.value = channelCode || "";
 
-            submitButton.disabled = false;
-            paymentMessage.textContent =
-                "Silakan lanjutkan pembayaran.";
-        });
+                if (channelCode) {
+                    continueButton.disabled = false;
 
-        components.addEventListener("submission-not-ready", () => {
-            console.log("PEMBAYARAN BELUM SIAP");
+                    paymentMessage.textContent =
+                        "Kanal pembayaran berhasil dipilih.";
+                } else {
+                    continueButton.disabled = true;
 
-            submitButton.disabled = true;
-        });
+                    paymentMessage.textContent =
+                        "Silakan pilih metode pembayaran.";
+                }
 
-        components.addEventListener("submission-begin", () => {
-    console.log("PEMBAYARAN MULAI DIPROSES");
-
-    submitButton.disabled = true;
-    submitButton.textContent = "Memproses pembayaran...";
-});
-
-components.addEventListener("submission-end", () => {
-    console.log("PROSES SUBMISSION SELESAI");
-
-    submitButton.textContent = "Bayar Sekarang";
-});
-
-components.addEventListener("session-complete", () => {
-    console.log("SESSION BERHASIL DISELESAIKAN");
-
-    paymentMessage.textContent =
-        "Pembayaran berhasil. Menunggu konfirmasi server.";
-});
-
-components.addEventListener(
-    "session-expired-or-canceled",
-    () => {
-        console.log("SESSION KEDALUWARSA ATAU DIBATALKAN");
-
-        paymentMessage.textContent =
-            "Sesi pembayaran berakhir atau dibatalkan.";
-    }
-);
-
-        // Tombol pembayaran.
-        submitButton.disabled = true;
-
-        submitButton.addEventListener("click", () => {
-            try {
-                console.log("TOMBOL BAYAR DIKLIK");
-
-                submitButton.disabled = true;
-                components.submit();
-
-            } catch (error) {
-                console.error("GAGAL SUBMIT:", error);
-
-                submitButton.disabled = false;
-                paymentMessage.textContent =
-                    "Gagal memproses pembayaran.";
+                console.log(
+                    "KANAL PEMBAYARAN DIPILIH:",
+                    channelCode
+                );
             }
-        });
+        );
 
-        // Buat Channel Picker.
-        console.log("MEMBUAT CHANNEL PICKER");
-
+        // Buat dan tampilkan Channel Picker asli dari Xendit.
         const channelPicker =
             components.createChannelPickerComponent();
 
         paymentContainer.replaceChildren(channelPicker);
 
-        console.log("CHANNEL PICKER BERHASIL DIMUAT");
+        continueButton.disabled = true;
+
+        // Pastikan kanal sudah dipilih sebelum form dikirim.
+        channelForm.addEventListener("submit", (event) => {
+            if (!paymentChannelInput.value) {
+                event.preventDefault();
+
+                paymentMessage.textContent =
+                    "Pilih metode pembayaran terlebih dahulu.";
+
+                continueButton.disabled = true;
+                return;
+            }
+
+            continueButton.disabled = true;
+
+            continueButton.textContent =
+                "Menyiapkan QR Pembayaran...";
+        });
 
     } catch (error) {
-        console.error("XENDIT ERROR:", error);
+        console.error("XENDIT CHANNEL PICKER ERROR:", error);
 
         paymentMessage.textContent =
-            "Komponen pembayaran gagal dimuat.";
+            "Komponen pembayaran gagal dimuat. Silakan muat ulang halaman.";
     }
 });

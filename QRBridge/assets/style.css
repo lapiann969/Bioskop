@@ -1,0 +1,216 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #212529;
+    color: #f8f9fa;
+    min-height: 100vh;
+    padding: 30px 16px;
+}
+
+.payment-container {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.header h1 {
+    color: #facc15;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.header h1 span {
+    color: #fff;
+}
+
+.header p {
+    color: #adb5bd;
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+.payment-card,
+.message {
+    background: #2b3035;
+    border: 1px solid #41464b;
+    border-radius: 18px;
+    padding: 25px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+}
+
+.status {
+    display: inline-block;
+    background: rgba(250, 204, 21, 0.12);
+    color: #facc15;
+    border: 1px solid rgba(250, 204, 21, 0.35);
+    border-radius: 30px;
+    padding: 8px 13px;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    margin-bottom: 22px;
+}
+
+.payment-card h2,
+.message h2 {
+    font-size: 21px;
+    margin-bottom: 22px;
+}
+
+.detail {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    padding: 15px 0;
+    border-bottom: 1px solid #41464b;
+}
+
+.detail span {
+    color: #adb5bd;
+    font-size: 14px;
+}
+
+.detail strong {
+    text-align: right;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.total {
+    margin-top: 20px;
+    padding: 18px;
+    background: rgba(250, 204, 21, 0.08);
+    border: 1px solid rgba(250, 204, 21, 0.3);
+    border-radius: 12px;
+}
+
+.total span {
+    display: block;
+    color: #adb5bd;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.total strong {
+    color: #facc15;
+    font-size: 26px;
+}
+
+.expiry {
+    margin-top: 18px;
+    color: #adb5bd;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.notice {
+    margin-top: 20px;
+    padding: 14px;
+    background: rgba(13, 202, 240, 0.08);
+    border: 1px solid rgba(13, 202, 240, 0.3);
+    border-radius: 10px;
+    color: #9eeaf9;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.waiting {
+    text-align: center;
+    color: #adb5bd;
+    font-size: 13px;
+    margin-top: 20px;
+    line-height: 1.6;
+}
+
+.message {
+    text-align: center;
+}
+
+.message.error {
+    border-color: #dc3545;
+}
+
+.message.error h2 {
+    color: #ff8585;
+}
+
+.message p {
+    color: #adb5bd;
+    line-height: 1.6;
+}
+
+footer {
+    text-align: center;
+    color: #6c757d;
+    font-size: 12px;
+    margin-top: 30px;
+}
+
+@media (max-width: 400px) {
+    .payment-card,
+    .message {
+        padding: 20px;
+    }
+
+    .total strong {
+        font-size: 23px;
+    }
+}
+
+.message.success {
+    border-color: #198754;
+}
+
+.message.success h2 {
+    color: #75d9a5;
+}
+
+.back-button {
+    display: inline-block;
+    margin-top: 25px;
+    padding: 12px 22px;
+    background: #facc15;
+    color: #212529;
+    text-decoration: none;
+    font-weight: bold;
+    border-radius: 8px;
+    transition: 0.2s;
+}
+
+.back-button:hover {
+    background: #eab308;
+}
+
+.confirm-button {
+    width: 100%;
+    margin-top: 22px;
+    padding: 15px;
+    border: none;
+    border-radius: 10px;
+    background: #facc15;
+    color: #212529;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.confirm-button:hover {
+    background: #eab308;
+}
+
+.confirm-button:active {
+    transform: scale(0.98);
+}

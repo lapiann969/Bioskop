@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Http\Client\ConnectionException;
+use Endroid\QrCode\QrCode;
+use Endroid\QrCode\Encoding\Encoding;
+use Endroid\QrCode\ErrorCorrectionLevel;
+use Endroid\QrCode\RoundBlockSizeMode;
+use Endroid\QrCode\Writer\PngWriter;
 
 class BookingController extends Controller
 {
@@ -54,98 +59,69 @@ class BookingController extends Controller
     // 3. MEMBUAT BOOKING DAN PAYMENT SESSION
     // ==========================================
 
+
     public function store(Request $request)
     {
-        // ==========================================
-        // 1. VALIDASI DATA PEMESANAN
-        // ==========================================
 
+        // Validasi data pemesanan kursi.
         $request->validate([
             'schedule_id' => 'required|exists:schedules,id',
             'selected_seats' => 'required|array|min:1',
             'selected_seats.*' => 'required|string|distinct',
-        ], [
-            'selected_seats.required' =>
-            'Pilih minimal 1 kursi terlebih dahulu!',
-
-            'selected_seats.min' =>
-            'Pilih minimal 1 kursi terlebih dahulu!',
         ]);
 
-        // ==========================================
-        // 2. AMBIL KONFIGURASI XENDIT
-        // ==========================================
-
-        $secretKey = config('services.xendit.secret_key');
-
-        $origin = config('services.xendit.components_origin');
-
-        if (empty($secretKey) || empty($origin)) {
-            Log::error('Konfigurasi Xendit belum lengkap.');
-
-            return back()->with(
-                'error',
-                'Konfigurasi pembayaran belum tersedia. Hubungi administrator.'
-            );
-        }
-
-        // ==========================================
-        // 3. AMBIL DATA JADWAL DAN FILM
-        // ==========================================
-
+        // 3. Ambil jadwal dan kursi.
         $schedule = Schedule::with('film')
             ->findOrFail($request->schedule_id);
 
         $selectedSeats = $request->selected_seats;
 
-        // ==========================================
-        // 4. CEK KETERSEDIAAN KURSI
-        // ==========================================
+        // Metode pembayaran simulasi.
+        // Kanal pembayaran dipilih nanti di halaman checkout.
+        $paymentMethod = 'simulation_qr';
 
-        $existingBookings = Booking::where(
-            'schedule_id',
-            $schedule->id
-        )
+
+        // 3. Periksa ketersediaan kursi.
+        $existingBookings = Booking::where('schedule_id', $schedule->id)
             ->whereIn('status', ['Pending', 'Paid'])
             ->get(['seats']);
 
-        $alreadyBooked = $existingBookings->flatMap(
-            function ($booking) {
-                $seats = $booking->seats;
+        $alreadyBooked = $existingBookings->flatMap(function ($booking) {
+            $seats = $booking->seats;
 
-                if (is_string($seats)) {
-                    $seats = json_decode($seats, true) ?? [];
-                }
-
-                return is_array($seats) ? $seats : [];
+            if (is_string($seats)) {
+                $seats = json_decode($seats, true) ?? [];
             }
-        )->toArray();
 
-        if (
-            count(array_intersect(
-                $selectedSeats,
-                $alreadyBooked
-            )) > 0
-        ) {
+            return is_array($seats) ? $seats : [];
+        })->toArray();
+
+        if (count(array_intersect($selectedSeats, $alreadyBooked)) > 0) {
             return back()->with(
                 'error',
                 'Maaf, salah satu kursi yang kamu pilih sudah dipesan orang lain.'
             );
         }
 
-        // ==========================================
-        // 5. HITUNG TOTAL PEMBAYARAN
-        // ==========================================
-
+        // 4. Hitung total pembayaran dari database.
         $totalTickets = count($selectedSeats);
-
         $totalPrice = $totalTickets * ($schedule->price ?? 35000);
 
         $bookingCode = 'BKG-' . strtoupper(Str::random(6));
 
-        // ==========================================
-        // 6. MENYIAPKAN DATA PELANGGAN
-        // ==========================================
+        // Variabel untuk sesi pembayaran.
+        $session = null;
+
+        // 5. Buat Xendit Test Session untuk Channel Picker.
+        $secretKey = config('services.xendit.secret_key');
+        $origin = config('services.xendit.components_origin');
+
+        if (empty($secretKey) || empty($origin)) {
+            return back()->with(
+                'error',
+                'Konfigurasi Xendit belum tersedia.'
+            );
+        }
 
         $customerName = preg_replace(
             '/[^A-Za-z0-9 ]/',
@@ -157,61 +133,38 @@ class BookingController extends Controller
             $customerName = 'Customer';
         }
 
-        // ==========================================
-        // 7. MEMBUAT PAYMENT SESSION XENDIT
-        // ==========================================
-
         try {
-            $response = Http::withBasicAuth(
-                $secretKey,
-                ''
-            )
+            $response = Http::withBasicAuth($secretKey, '')
                 ->acceptJson()
                 ->asJson()
                 ->timeout(30)
                 ->post('https://api.xendit.co/sessions', [
-
                     'reference_id' => $bookingCode,
-
                     'session_type' => 'PAY',
-
                     'mode' => 'COMPONENTS',
-
                     'amount' => (int) $totalPrice,
-
                     'currency' => 'IDR',
-
                     'country' => 'ID',
 
-                    // Identitas dan detail pelanggan.
                     'customer' => [
-                        'reference_id' => 'USER' . Auth::id() .
-                            str_replace('-', '', $bookingCode),
-
+                        'reference_id' => 'USER' . Auth::id()
+                            . str_replace('-', '', $bookingCode),
                         'type' => 'INDIVIDUAL',
-
                         'email' => Auth::user()->email,
-
                         'individual_detail' => [
                             'given_names' => $customerName,
                         ],
                     ],
 
-                    // Keterangan transaksi.
-                    'description' =>
-                    'Tiket ' . $schedule->film->title .
-                        ' - Kursi: ' . implode(', ', $selectedSeats),
+                    'description' => 'Tiket ' . $schedule->film->title
+                        . ' - Kursi: ' . implode(', ', $selectedSeats),
 
-                    // Domain aplikasi untuk Xendit Components.
                     'components_configuration' => [
                         'origins' => [$origin],
                     ],
                 ]);
         } catch (ConnectionException $e) {
-
-            Log::error(
-                'Koneksi ke Xendit gagal: ' . $e->getMessage()
-            );
+            Log::error('Koneksi ke Xendit gagal: ' . $e->getMessage());
 
             return back()->with(
                 'error',
@@ -219,12 +172,7 @@ class BookingController extends Controller
             );
         }
 
-        // ==========================================
-        // 8. PERIKSA RESPONS XENDIT
-        // ==========================================
-
         if (!$response->successful()) {
-
             Log::error('Gagal membuat Payment Session Xendit', [
                 'status' => $response->status(),
                 'response' => $response->json(),
@@ -238,21 +186,11 @@ class BookingController extends Controller
 
         $session = $response->json();
 
-        Log::info('Pemeriksaan respons Payment Session Xendit.', [
-            'booking_code' => $bookingCode,
-            'payment_session_id_tersedia' => !empty($session['payment_session_id']),
-            'components_sdk_key_tersedia' => !empty($session['components_sdk_key']),
-            'response_fields' => array_keys($session),
-        ]);
-
-        // Pastikan ID session dan SDK key tersedia.
         if (
             empty($session['payment_session_id']) ||
             empty($session['components_sdk_key'])
         ) {
-            Log::error('Respons Payment Session tidak lengkap.', [
-                'response' => $session,
-            ]);
+            Log::error('Respons Payment Session tidak lengkap.');
 
             return back()->with(
                 'error',
@@ -260,72 +198,178 @@ class BookingController extends Controller
             );
         }
 
-        // ==========================================
-        // 9. SIMPAN DATA BOOKING
-        // ==========================================
+        // 7. Simpan booking dan payment secara atomik.
+        try {
+            $booking = DB::transaction(function () use (
+                $bookingCode,
+                $schedule,
+                $selectedSeats,
+                $totalTickets,
+                $totalPrice,
+                $paymentMethod,
+                $session
+            ) {
+                $booking = Booking::create([
+                    'booking_code' => $bookingCode,
+                    'user_id' => Auth::id(),
+                    'schedule_id' => $schedule->id,
+                    'seats' => $selectedSeats,
+                    'total_tickets' => $totalTickets,
+                    'total_price' => $totalPrice,
+                    'status' => 'Pending',
+                    'xendit_invoice_url' => null,
+                ]);
+                Payment::create([
+                    'booking_id' => $booking->id,
+                    'payment_method' => $paymentMethod,
 
-        $booking = Booking::create([
-            'booking_code' => $bookingCode,
-            'user_id' => Auth::id(),
-            'schedule_id' => $schedule->id,
-            'seats' => $selectedSeats,
-            'total_tickets' => $totalTickets,
-            'total_price' => $totalPrice,
-            'status' => 'Pending',
-            'xendit_invoice_url' => null,
-        ]);
+                    // Kanal dipilih nanti di halaman checkout.
+                    'payment_channel' => null,
 
-        // ==========================================
-        // 10. SIMPAN DATA PAYMENT
-        // ==========================================
+                    'amount' => $totalPrice,
 
-        Payment::create([
-            'booking_id' => $booking->id,
-            'payment_method' => null,
-            'amount' => $totalPrice,
-            'status' => 'Pending',
-            'payment_url' => null,
+                    // QRBridge belum dibuat.
+                    'payment_url' => null,
+                    'bridge_token_hash' => null,
+                    'bridge_expires_at' => null,
+                    'bridge_paid_at' => null,
 
-            'payment_session_id' =>
-            $session['payment_session_id'],
+                    // Tetap mendukung data sesi Xendit.
+                    'payment_session_id' =>
+                    $session['payment_session_id'] ?? null,
 
-            'payment_request_id' =>
-            $session['payment_request_id'] ?? null,
-        ]);
+                    'payment_request_id' =>
+                    $session['payment_request_id'] ?? null,
+                ]);
 
-        // ==========================================
-        // 11. SIMPAN COMPONENTS SDK KEY
-        // ==========================================
+                return $booking;
+            });
+        } catch (\Throwable $e) {
+            Log::error('Gagal menyimpan booking dan payment.', [
+                'message' => $e->getMessage(),
+            ]);
 
-        // Simpan berdasarkan kode booking agar dapat
-        // diambil kembali ketika halaman checkout dibuka ulang.
+            return back()->with(
+                'error',
+                'Gagal menyimpan pemesanan. Silakan coba kembali.'
+            );
+        }
+
+        // 8. Simpan SDK key untuk Channel Picker.
         session()->put(
             'components_sdk_key_' . $booking->booking_code,
             $session['components_sdk_key']
         );
 
-        Log::info('Xendit SDK Key disimpan ke session.', [
-            'booking_code' => $booking->booking_code,
-            'sdk_key_tersedia' => session()->has(
-                'components_sdk_key_' . $booking->booking_code
-            ),
-        ]);
-
-        // ==========================================
-        // 12. ARAHKAN KE HALAMAN CHECKOUT
-        // ==========================================
-
+        // 9. Arahkan ke checkout.
         return redirect()->route(
             'checkout.show',
             $booking->booking_code
         );
     }
 
+
+    public function selectPaymentChannel(Request $request, string $code)
+    {
+        // Validasi channelCode asli dari Xendit.
+        $request->validate([
+            'payment_channel' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/\A[A-Za-z0-9_-]+\z/',
+            ],
+        ]);
+
+        $baseUrl = config('services.qr_bridge.url');
+
+        if (empty($baseUrl)) {
+            return back()->with(
+                'error',
+                'Alamat website QR Bridge belum dikonfigurasi.'
+            );
+        }
+
+        // Pastikan booking milik pengguna yang login.
+        $booking = Booking::where('booking_code', $code)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
+        try {
+            $updated = DB::transaction(function () use (
+                $booking,
+                $request,
+                $baseUrl
+            ) {
+                // Kunci booking agar tidak diproses bersamaan.
+                $lockedBooking = Booking::whereKey($booking->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $payment = Payment::where('booking_id', $lockedBooking->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Pembayaran hanya bisa dipilih ketika masih Pending.
+                if (
+                    $lockedBooking->status !== 'Pending' ||
+                    $payment->status !== 'Pending' ||
+                    $payment->payment_method !== 'simulation_qr'
+                ) {
+                    return false;
+                }
+
+                // Buat token baru untuk QRBridge.
+                $bridgeToken = Str::random(64);
+
+                $bridgeExpiresAt = now()->addMinutes(15);
+
+                $bridgeUrl = rtrim($baseUrl, '/')
+                    . '/?token=' . urlencode($bridgeToken);
+
+                // Simpan hash token, bukan token aslinya.
+                $payment->update([
+                    'payment_channel' => $request->payment_channel,
+                    'payment_url' => $bridgeUrl,
+                    'bridge_token_hash' => hash('sha256', $bridgeToken),
+                    'bridge_expires_at' => $bridgeExpiresAt,
+                    'bridge_paid_at' => null,
+                ]);
+
+                return true;
+            });
+        } catch (\Throwable $e) {
+            Log::error('Gagal membuat pembayaran QRBridge.', [
+                'booking_code' => $code,
+                'message' => $e->getMessage(),
+            ]);
+
+            return back()->with(
+                'error',
+                'Gagal membuat pembayaran. Silakan coba kembali.'
+            );
+        }
+
+        if (!$updated) {
+            return back()->with(
+                'error',
+                'Booking tidak dapat diproses atau pembayaran sudah selesai.'
+            );
+        }
+
+        return redirect()
+            ->route('checkout.show', $code)
+            ->with('success', 'Metode pembayaran berhasil dipilih.');
+    }
+
+
+
     // ==========================================
     // 4. MENAMPILKAN HALAMAN CHECKOUT
     // ==========================================
 
-    public function checkout($code)
+
+    public function checkout(string $code)
     {
         $booking = Booking::with([
             'schedule.film',
@@ -336,21 +380,46 @@ class BookingController extends Controller
             ->where('user_id', Auth::id())
             ->firstOrFail();
 
-        // Ambil SDK Key berdasarkan kode booking.
         $componentsSdkKey = session(
             'components_sdk_key_' . $booking->booking_code
         );
 
-        Log::info('Pemeriksaan SDK Key halaman checkout.', [
+        Log::info('Xendit Checkout Session Check', [
             'booking_code' => $booking->booking_code,
-            'sdk_key_tersedia' => !empty($componentsSdkKey),
+            'sdk_key_available' => !empty($componentsSdkKey),
         ]);
+
+        // QR pembayaran hanya dibuat untuk Simulasi QR.
+        $qrCodeDataUri = null;
+
+        if (
+            $booking->status === 'Pending' &&
+            $booking->payment?->payment_method === 'simulation_qr' &&
+            $booking->payment->payment_url &&
+            $booking->payment->bridge_expires_at &&
+            $booking->payment->bridge_expires_at->isFuture()
+        ) {
+            $qrCode = new QrCode(
+                data: $booking->payment->payment_url,
+                encoding: new Encoding('UTF-8'),
+                errorCorrectionLevel: ErrorCorrectionLevel::High,
+                size: 300,
+                margin: 10,
+                roundBlockSizeMode: RoundBlockSizeMode::Margin
+            );
+
+            $writer = new PngWriter();
+            $qrCodeResult = $writer->write($qrCode);
+
+            $qrCodeDataUri = $qrCodeResult->getDataUri();
+        }
 
         return view(
             'customer.checkout.show',
-            compact('booking', 'componentsSdkKey')
+            compact('booking', 'componentsSdkKey', 'qrCodeDataUri')
         );
     }
+
 
     // ==========================================
     // CEK STATUS PEMBAYARAN SECARA OTOMATIS

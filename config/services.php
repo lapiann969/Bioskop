@@ -35,10 +35,14 @@ return [
         ],
     ],
 
-    'xendit' => [
-        'secret_key' => env('XENDIT_SECRET_KEY'),
-        'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
-        'components_origin' => env('XENDIT_COMPONENTS_ORIGIN'),
-    ],
+   'xendit' => [
+    'secret_key' => env('XENDIT_SECRET_KEY'),
+    'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
+    'components_origin' => env('XENDIT_COMPONENTS_ORIGIN'),
+],
+
+'qr_bridge' => [
+    'url' => env('QR_BRIDGE_URL'),
+],
 
 ];

@@ -105,6 +105,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/checkout/{code}', [BookingController::class, 'checkout'])
         ->name('checkout.show');
 
+Route::post('/checkout/{code}/payment-channel', [BookingController::class, 'selectPaymentChannel'])
+    ->name('checkout.payment-channel');
+
     Route::get('/bookings/{booking}/payment-status',[BookingController::class, 'paymentStatus'])
         ->name('bookings.payment-status');
 

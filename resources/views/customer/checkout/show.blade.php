@@ -46,7 +46,11 @@
                 @endif
             </div>
 
-            <div class="card-body p-4">
+            <div class="card-body p-4"
+                @if (
+                    $booking->status === 'Pending' &&
+                        $booking->payment?->payment_method === 'simulation_qr' &&
+                        $booking->payment->payment_url) data-payment-status-url="{{ route('bookings.payment-status', $booking) }}" @endif>
 
                 <small class="text-secondary d-block">Kode Booking</small>
 
@@ -95,42 +99,114 @@
                     </span>
                 </div>
 
-                {{-- PEMBAYARAN UNTUK BOOKING BARU DENGAN XENDIT COMPONENTS --}}
-                @if ($booking->status === 'Pending' && $componentsSdkKey)
-                    <div data-xendit-checkout data-sdk-key="{{ $componentsSdkKey }}"
-                        data-status-url="{{ route('bookings.payment-status', $booking) }}">
+
+                {{-- PEMBAYARAN SIMULASI --}}
+                @if ($booking->status === 'Pending' && $booking->payment?->payment_method === 'simulation_qr')
+
+                    {{-- BELUM MEMILIH KANAL PEMBAYARAN --}}
+                    @if (!$booking->payment->payment_channel)
                         <h5 class="fw-bold text-warning mb-3">
                             Pilih Metode Pembayaran
                         </h5>
 
-                        {{-- Komponen pilihan metode pembayaran dari Xendit --}}
-                        <div id="xendit-payment-container"></div>
+                        <p class="text-secondary small">
+                            Silakan pilih kanal pembayaran yang tersedia.
+                        </p>
 
-                        {{-- Pesan status dari JavaScript --}}
-                        <p id="xendit-payment-message" class="text-info small" aria-live="polite"></p>
+                        @if ($componentsSdkKey)
+                            <div data-xendit-checkout data-sdk-key="{{ $componentsSdkKey }}">
 
-                        <button type="button" id="xendit-submit-button" class="btn btn-warning w-100 fw-bold fs-5 py-2"
-                            disabled>
-                            Bayar Sekarang
-                        </button>
-                    </div>
+                                <form action="{{ route('checkout.payment-channel', $booking->booking_code) }}"
+                                    method="POST" id="xendit-channel-form">
 
-                    {{-- PEMBAYARAN BOOKING LAMA DENGAN INVOICE --}}
-                @elseif($booking->status === 'Pending' && $booking->xendit_invoice_url)
+                                    @csrf
+
+                                    {{-- Komponen Channel Picker asli dari Xendit --}}
+                                    <div id="xendit-payment-container" class="mb-3"></div>
+
+                                    {{-- Menampung channelCode dari SDK --}}
+                                    <input type="hidden" name="payment_channel" id="xendit-payment-channel">
+
+                                    <p id="xendit-payment-message" class="text-secondary small mb-3">
+                                        Silakan pilih metode pembayaran.
+                                    </p>
+
+                                    <button type="submit" id="xendit-continue-button"
+                                        class="btn btn-warning w-100 fw-bold py-2" disabled>
+                                        Lanjutkan Pembayaran
+                                        <i class="bi bi-arrow-right"></i>
+                                    </button>
+
+                                </form>
+                            </div>
+                        @else
+                            <div class="alert alert-warning">
+                                Sesi pembayaran belum tersedia.
+                                Silakan muat ulang halaman atau buat booking baru.
+                            </div>
+                        @endif
+
+                        {{-- SUDAH MEMILIH KANAL PEMBAYARAN --}}
+                    @else
+                        <div class="text-center">
+                            <h5 class="fw-bold text-warning mb-3">
+                                Pembayaran Simulasi QR
+                            </h5>
+
+                            <p class="text-white">
+                                Metode:
+                                <strong>{{ strtoupper($booking->payment->payment_channel) }}</strong>
+                            </p>
+
+                            @if ($qrCodeDataUri)
+                                <div class="bg-white p-3 rounded d-inline-block mb-3">
+                                    <img src="{{ $qrCodeDataUri }}" alt="QR Pembayaran Simulasi"
+                                        style="width: 250px; max-width: 100%;">
+                                </div>
+
+                                <p class="text-white-50 small">
+                                    Scan QR menggunakan HP untuk membuka website pembayaran simulasi.
+                                </p>
+
+                                <p class="text-warning fw-bold">
+                                    Batas pembayaran:
+                                    {{ $booking->payment->bridge_expires_at->format('d M Y, H:i') }}
+                                    WIB
+                                </p>
+
+                                <div class="alert alert-info text-start">
+                                    <strong>Perhatian:</strong>
+                                    Ini merupakan simulasi pembayaran untuk pengujian aplikasi.
+                                    Tidak ada uang yang ditransfer.
+                                </div>
+                            @else
+                                <div class="alert alert-warning">
+                                    QR pembayaran sudah kedaluwarsa atau tidak tersedia.
+                                </div>
+
+                                <form action="{{ route('checkout.payment-channel', $booking->booking_code) }}"
+                                    method="POST">
+                                    @csrf
+                                    <input type="hidden" name="payment_channel"
+                                        value="{{ $booking->payment->payment_channel }}">
+
+                                    <button type="submit" class="btn btn-warning w-100 fw-bold">
+                                        Buat Ulang QR Pembayaran
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
+
+                    {{-- BOOKING LAMA DENGAN INVOICE XENDIT --}}
+                @elseif ($booking->status === 'Pending' && $booking->xendit_invoice_url)
                     <a href="{{ $booking->xendit_invoice_url }}" class="btn btn-warning w-100 fw-bold fs-5 py-2">
                         Bayar Sekarang via Xendit
                         <i class="bi bi-arrow-right"></i>
                     </a>
 
-                    {{-- BOOKING PENDING TANPA SESI PEMBAYARAN --}}
-                @elseif($booking->status === 'Pending')
-                    <div class="alert alert-warning">
-                        Sesi pembayaran belum tersedia atau sudah tidak aktif.
-                        Silakan hubungi admin untuk bantuan.
-                    </div>
-
                     {{-- BOOKING SUDAH LUNAS --}}
-                @elseif($booking->status === 'Paid')
+                @elseif ($booking->status === 'Paid')
                     <a href="{{ route('tickets.show', $booking) }}" class="btn btn-warning fw-bold w-100 mb-3">
                         <i class="bi bi-ticket-perforated-fill"></i>
                         Lihat E-Ticket
