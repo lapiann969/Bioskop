@@ -25,26 +25,47 @@ class AuthController extends Controller
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            // Arahkan berdasarkan role
-            if (Auth::user()->role === 'admin') {
-                return redirect()->intended('/admin/dashboard');
-            }
-            
-            return redirect()->intended('/beranda'); // Untuk customer
-        }
-
-        // Jika gagal login
-        return back()->withErrors([
-            'email' => 'Email atau password salah.',
+            // Login berhasil
+if (Auth::user()->role === 'admin') {
+    return redirect('/admin/dashboard')
+        ->with('toast', [
+            'type' => 'success',
+            'message' => 'Selamat datang Admin di TIX Bioskop! 🎬'
         ]);
+}
+
+// Login customer berhasil
+return redirect('/beranda')
+    ->with('toast', [
+        'type' => 'success',
+        'message' => 'Selamat datang kembali di TIX Bioskop! 🎬'
+    ]);
+}
+
+
+        // Login gagal
+        return back()
+            ->withErrors([
+                'email' => 'Email atau password salah.',
+            ])
+            ->with('toast', [
+                'type' => 'error',
+                'message' => 'Login gagal! Periksa kembali email dan password kamu.'
+            ]);
     }
 
     // Memproses logout
     public function logout(Request $request)
     {
         Auth::logout();
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect('/login');
+
+        return redirect('/login')
+            ->with('toast', [
+                'type' => 'success',
+                'message' => 'Anda berhasil keluar. Sampai jumpa!'
+            ]);
     }
 }

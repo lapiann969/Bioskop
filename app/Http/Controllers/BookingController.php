@@ -25,14 +25,18 @@ class BookingController extends Controller
     // ==========================================
 
     public function index()
-    {
-        $bookings = Booking::with(['schedule.film', 'payment'])
-            ->where('user_id', Auth::id())
-            ->latest()
-            ->get();
+{
+    $bookings = Booking::with(['schedule.film', 'payment'])
+        ->where('user_id', Auth::id())
+        ->latest()
+        ->get();
 
-        return view('bookings.index', compact('bookings'));
-    }
+    return view('bookings.index', compact('bookings'))
+        ->with('toast', [
+            'type' => 'info',
+            'message' => 'Riwayat pemesanan berhasil dimuat.'
+        ]);
+}
 
     // ==========================================
     // 2. MENAMPILKAN DETAIL BOOKING
@@ -262,12 +266,14 @@ class BookingController extends Controller
         );
 
         // 9. Arahkan ke checkout.
-        return redirect()->route(
-            'checkout.show',
-            $booking->booking_code
-        );
-    }
+        return redirect()
+    ->route('checkout.show', $booking->booking_code)
+    ->with('toast', [
+        'type' => 'success',
+        'message' => 'Pemesanan tiket berhasil! Silakan lanjutkan pembayaran.'
+    ]);
 
+    }
 
     public function selectPaymentChannel(Request $request, string $code)
     {
@@ -358,12 +364,13 @@ class BookingController extends Controller
         }
 
         return redirect()
-            ->route('checkout.show', $code)
-            ->with('success', 'Metode pembayaran berhasil dipilih.');
+    ->route('checkout.show', $code)
+    ->with('toast', [
+        'type' => 'success',
+        'message' => 'Metode pembayaran berhasil dipilih!'
+    ]);
+    
     }
-
-
-
     // ==========================================
     // 4. MENAMPILKAN HALAMAN CHECKOUT
     // ==========================================

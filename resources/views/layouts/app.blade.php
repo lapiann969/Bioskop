@@ -18,6 +18,23 @@
    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
+    {{-- NOTIFICATION CONTAINER --}}
+<div
+    id="toast-container"
+    class="fixed right-5 top-5 z-[9999] flex w-full max-w-sm flex-col gap-3"
+    aria-live="polite"
+    aria-atomic="false"
+></div>
+
+{{-- NOTIFICATION DARI LARAVEL --}}
+@if(session('toast'))
+    <div
+        id="server-toast"
+        data-message="{{ session('toast.message') }}"
+        data-type="{{ session('toast.type') }}"
+        class="hidden"
+    ></div>
+@endif
     <div id="app">
         <nav class="navbar navbar-expand-md navbar-light bg-white shadow-sm">
             <div class="container">

@@ -8,15 +8,29 @@ use App\Models\Seat;
 
 class BookingController extends Controller
 {
+    /**
+     * Menampilkan daftar booking.
+     */
     public function index()
     {
-        $bookings = Booking::with(['user', 'schedule.film', 'payment'])
+        $bookings = Booking::with([
+            'user',
+            'schedule.film',
+            'payment'
+        ])
             ->latest()
             ->paginate(10);
 
-        return view('admin.bookings.index', compact('bookings'));
+        return view('admin.bookings.index', compact('bookings'))
+            ->with('toast', [
+                'type' => 'info',
+                'message' => 'Data pemesanan berhasil dimuat!'
+            ]);
     }
 
+    /**
+     * Menampilkan detail booking.
+     */
     public function show(Booking $booking)
     {
         $booking->load([
@@ -31,6 +45,10 @@ class BookingController extends Controller
             ->orderBy('seat_number')
             ->get();
 
-        return view('admin.bookings.show', compact('booking', 'seats'));
+        return view('admin.bookings.show', compact('booking', 'seats'))
+            ->with('toast', [
+                'type' => 'info',
+                'message' => 'Detail pemesanan berhasil dimuat!'
+            ]);
     }
 }
