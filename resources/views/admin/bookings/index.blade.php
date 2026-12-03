@@ -103,8 +103,11 @@
 
         </div>
 
-        <div class="card-footer bg-white">
-            {{ $bookings->links('pagination::bootstrap-5') }}
+        {{-- FOOTER PAGINATION --}}
+        <div class="card-footer bg-white py-3">
+            <div class="d-flex justify-content-center">
+                {{ $bookings->links('pagination::bootstrap-5') }}
+            </div>
         </div>
     </div>
 
