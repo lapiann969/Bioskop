@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -57,18 +56,22 @@
         }
 
 
+
         /* ==========================================
-           MODERN TOAST NOTIFICATION
-        ========================================== */
+   MODERN TOAST NOTIFICATION
+   POSISI TENGAH ATAS
+========================================== */
 
         #toast-container {
-            position: fixed;
-            top: 0;
-            right: 0;
+            position: fixed !important;
+            top: 20px !important;
+            left: 50% !important;
+            right: auto !important;
+            transform: translateX(-50%) !important;
             z-index: 999999;
-            width: 390px;
-            max-width: calc(100% - 20px);
-            padding: 5px;
+            width: 440px;
+            max-width: calc(100% - 30px);
+            padding: 0;
             pointer-events: none;
         }
 
@@ -76,58 +79,43 @@
             position: relative;
             display: flex;
             align-items: center;
-            gap: 16px;
-
+            gap: 14px;
             width: 100%;
-            min-height: 117px;
-
-            padding: 20px 24px;
+            min-height: 72px;
+            padding: 12px 42px 12px 16px;
             margin-bottom: 12px;
-
-            background: #111827;
+            background: #15161c;
             border-left: 4px solid #00d26a;
-            border-radius: 13px;
-
-            box-shadow: 0 10px 35px rgba(0, 0, 0, .35);
-
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, .3);
             animation: toastSlideIn .4s ease forwards;
-
             overflow: hidden;
             pointer-events: auto;
         }
 
-        /* Error */
         .modern-toast.error {
             border-left-color: #ff4545;
         }
 
-        /* Warning */
         .modern-toast.warning {
             border-left-color: #ffc629;
         }
 
-        /* Info */
         .modern-toast.info {
             border-left-color: #3b82f6;
         }
 
-
-        /* ICON */
         .toast-icon {
-            width: 40px;
-            height: 40px;
-            min-width: 40px;
-
+            width: 32px;
+            height: 32px;
+            min-width: 32px;
             display: flex;
             align-items: center;
             justify-content: center;
-
             border-radius: 50%;
-
             background: #00c853;
             color: #061b10;
-
-            font-size: 23px;
+            font-size: 19px;
             font-weight: 700;
         }
 
@@ -146,43 +134,34 @@
             color: #fff;
         }
 
-
-        /* CONTENT */
         .toast-content {
             flex: 1;
             min-width: 0;
-            padding-right: 15px;
         }
 
         .toast-title {
             color: #fff;
-            font-size: 23px;
+            font-size: 15px;
             font-weight: 700;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
 
         .toast-message {
             color: #cbd5e1;
-            font-size: 13px;
+            font-size: 12px;
             line-height: 1.5;
             overflow-wrap: anywhere;
         }
 
-
-        /* CLOSE BUTTON */
         .toast-close {
             position: absolute;
             top: 50%;
-            right: 19px;
-
+            right: 12px;
             transform: translateY(-50%);
-
             border: none;
             background: transparent;
-
             color: #94a3b8;
             font-size: 19px;
-
             cursor: pointer;
             transition: .2s;
         }
@@ -191,8 +170,6 @@
             color: #fff;
         }
 
-
-        /* ANIMATION */
         .toast-hide {
             animation: toastSlideOut .3s ease forwards;
         }
@@ -200,43 +177,41 @@
         @keyframes toastSlideIn {
             from {
                 opacity: 0;
-                transform: translateX(35px);
+                transform: translateY(-15px);
             }
 
             to {
                 opacity: 1;
-                transform: translateX(0);
+                transform: translateY(0);
             }
         }
 
         @keyframes toastSlideOut {
             to {
                 opacity: 0;
-                transform: translateX(35px);
+                transform: translateY(-15px);
             }
         }
 
-
-        /* RESPONSIVE */
         @media (max-width: 480px) {
             #toast-container {
-                width: 100%;
+                top: 12px !important;
+                width: calc(100% - 24px);
             }
 
             .modern-toast {
-                min-height: 100px;
-                padding: 16px;
+                min-height: 68px;
+                padding: 10px 38px 10px 12px;
             }
 
             .toast-title {
-                font-size: 19px;
+                font-size: 14px;
             }
 
             .toast-message {
                 font-size: 12px;
             }
         }
-
     </style>
 
     @stack('styles')
@@ -249,13 +224,11 @@
          TOAST NOTIFICATION CONTAINER
     ========================================== --}}
 
-   <div id="toast-container" class="toast-container"></div>
+    <div id="toast-container" class="toast-container"></div>
 
     {{-- NOTIFIKASI DARI SESSION LARAVEL --}}
     @if (session('toast'))
-        <div id="server-toast"
-            data-type="{{ session('toast.type') }}"
-            data-message="{{ session('toast.message') }}"
+        <div id="server-toast" data-type="{{ session('toast.type') }}" data-message="{{ session('toast.message') }}"
             style="display: none;">
         </div>
     @endif

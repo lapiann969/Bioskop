@@ -267,11 +267,7 @@ class BookingController extends Controller
 
         // 9. Arahkan ke checkout.
         return redirect()
-    ->route('checkout.show', $booking->booking_code)
-    ->with('toast', [
-        'type' => 'success',
-        'message' => 'Pemesanan tiket berhasil! Silakan lanjutkan pembayaran.'
-    ]);
+    ->route('checkout.show', $booking->booking_code);
 
     }
 

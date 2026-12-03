@@ -1,4 +1,3 @@
-
 import { XenditComponents } from "xendit-components-web";
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -75,7 +74,7 @@ window.showToast = function (message, type = "success") {
 
     close.addEventListener("click", removeToast);
 
-    setTimeout(removeToast, 5000);
+    setTimeout(removeToast, 3000);
 };
 
 
