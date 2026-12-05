@@ -77,6 +77,20 @@
         margin-bottom: 8px;
     }
 
+    /* Modal trailer */
+    .detail-trailer-dialog {
+        max-width: 800px;
+        width: calc(100% - 30px);
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .detail-trailer-dialog .modal-content {
+        border: 1px solid #444;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
     /* Responsif untuk HP */
     @media (max-width: 767px) {
         .film-detail-page {
@@ -86,6 +100,12 @@
         .film-detail-title {
             margin-top: 8px;
             font-size: 25px;
+        }
+    }
+
+    @media (max-width: 576px) {
+        .detail-trailer-dialog {
+            max-width: calc(100% - 20px);
         }
     }
 </style>
@@ -118,6 +138,7 @@
 
 <div class="container film-detail-page">
 
+    {{-- Tombol kembali --}}
     <a href="{{ route('films.index') }}"
        class="btn btn-outline-secondary mb-4">
         &larr; Kembali
@@ -193,15 +214,15 @@
                 </a>
 
                 @if ($youtubeId)
-                    <a
-                        href="{{ $film->trailer_url }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    <button
+                        type="button"
                         class="btn btn-outline-warning px-4 py-2 fw-semibold"
+                        data-bs-toggle="modal"
+                        data-bs-target="#detailTrailerModal"
                     >
                         <i class="fas fa-play me-1"></i>
                         Lihat Trailer
-                    </a>
+                    </button>
                 @endif
 
             </div>
@@ -215,5 +236,86 @@
         </div>
     </div>
 </div>
+
+{{-- MODAL TRAILER --}}
+@if ($youtubeId)
+
+    <div
+        class="modal fade"
+        id="detailTrailerModal"
+        tabindex="-1"
+        aria-labelledby="detailTrailerTitle"
+        aria-hidden="true"
+    >
+        <div class="modal-dialog modal-dialog-centered detail-trailer-dialog">
+
+            <div class="modal-content bg-dark text-white">
+
+                <div class="modal-header border-secondary">
+
+                    <h5 class="modal-title" id="detailTrailerTitle">
+                        Trailer {{ $film->title }}
+                    </h5>
+
+                    <button
+                        type="button"
+                        class="btn-close btn-close-white"
+                        data-bs-dismiss="modal"
+                        aria-label="Close"
+                    ></button>
+
+                </div>
+
+                <div class="modal-body p-0">
+
+                    <div class="ratio ratio-16x9">
+
+                        <iframe
+                            id="detailTrailerFrame"
+                            src=""
+                            title="Trailer {{ $film->title }}"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            allowfullscreen
+                        ></iframe>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    {{-- JAVASCRIPT TRAILER --}}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+
+            const modal = document.getElementById('detailTrailerModal');
+            const iframe = document.getElementById('detailTrailerFrame');
+
+            const youtubeId = @json($youtubeId);
+
+            if (!modal || !iframe) {
+                return;
+            }
+
+            // Putar trailer ketika modal dibuka.
+            modal.addEventListener('show.bs.modal', function () {
+                iframe.src =
+                    'https://www.youtube-nocookie.com/embed/' +
+                    encodeURIComponent(youtubeId) +
+                    '?autoplay=1&rel=0';
+            });
+
+            // Hentikan trailer ketika modal ditutup.
+            modal.addEventListener('hidden.bs.modal', function () {
+                iframe.src = '';
+            });
+
+        });
+    </script>
+
+@endif
 
 @endsection

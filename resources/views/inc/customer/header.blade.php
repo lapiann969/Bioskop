@@ -305,8 +305,7 @@
     aria-labelledby="heroTrailerTitle"
     aria-hidden="true"
 >
-    <div class="modal-dialog modal-dialog-centered modal-xl">
-
+    <div class="modal-dialog modal-dialog-centered modal-lg hero-trailer-dialog">
         <div class="modal-content bg-dark text-white">
 
             <div class="modal-header border-secondary">

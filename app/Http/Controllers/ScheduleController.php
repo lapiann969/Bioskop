@@ -11,15 +11,20 @@ class ScheduleController extends Controller
     public function index(Request $request)
     {
         $film = null;
-        
-        // Query dasar: hanya mengambil jadwal dari film yang berstatus 'Showing'
+
+        // Hanya jadwal mendatang dari film yang sedang tayang
+        // dan studio yang berstatus Active.
         $query = Schedule::with(['film', 'studio'])
+            ->where('show_time', '>=', now())
             ->whereHas('film', function ($q) {
                 $q->where('status', 'Showing');
             })
+            ->whereHas('studio', function ($q) {
+                $q->where('status', 'Active');
+            })
             ->orderBy('show_time');
 
-        // Menangkap parameter film_id dari URL (saat tombol Pesan Tiket diklik)
+        // Filter berdasarkan film jika pelanggan memilih film tertentu.
         if ($request->filled('film_id')) {
             $film = Film::findOrFail($request->film_id);
             $query->where('film_id', $film->id);
@@ -27,7 +32,6 @@ class ScheduleController extends Controller
 
         $schedules = $query->get();
 
-        // Mengarahkan dengan benar ke folder customer/schedules/index.blade.php
         return view('customer.schedules.index', compact('schedules', 'film'));
     }
 
@@ -35,7 +39,19 @@ class ScheduleController extends Controller
     {
         $schedule->load(['film', 'studio']);
 
-        // Mengarahkan pelanggan langsung ke rute halaman pilih kursi (Seat)
+        // Cegah akses ke jadwal yang sudah lewat atau studio tidak aktif.
+        if (
+            $schedule->show_time->lt(now()) ||
+            !$schedule->studio ||
+            $schedule->studio->status !== 'Active' ||
+            !$schedule->film ||
+            $schedule->film->status !== 'Showing'
+        ) {
+            return redirect()
+                ->route('schedules.index')
+                ->with('error', 'Jadwal tayang sudah tidak tersedia.');
+        }
+
         return redirect()->route('seats.index', $schedule->id);
     }
 }

@@ -8,23 +8,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Schedule extends Model
 {
-    // ==========================================
-    // 👈 PERBAIKAN: 'show_date' ditambahkan di sini
-    // ==========================================
     protected $fillable = [
-    'film_id',
-    'studio_id',
-    'show_time',
-    'price',
-];
-
-protected function casts(): array
-{
-    return [
-        'show_time' => 'datetime',
-        'price' => 'decimal:2',
+        'film_id',
+        'studio_id',
+        'show_time',
+        'price',
     ];
-}
+
+    protected function casts(): array
+    {
+        return [
+            'show_time' => 'datetime',
+            'price' => 'decimal:2',
+        ];
+    }
 
     public function film(): BelongsTo
     {

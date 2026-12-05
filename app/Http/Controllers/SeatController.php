@@ -10,16 +10,29 @@ class SeatController extends Controller
 {
     public function index($scheduleId)
     {
-        // Mengambil jadwal, film, dan studio
         $schedule = Schedule::with(['film', 'studio'])
             ->findOrFail($scheduleId);
 
-        // Mengambil kursi asli berdasarkan studio jadwal
+        // Periksa ketersediaan jadwal.
+        if (
+            !$schedule->show_time ||
+            $schedule->show_time->lt(now()) ||
+            !$schedule->film ||
+            $schedule->film->status !== 'Showing' ||
+            !$schedule->studio ||
+            $schedule->studio->status !== 'Active'
+        ) {
+            return redirect()
+                ->route('schedules.index')
+                ->with('error', 'Jadwal tayang sudah tidak tersedia.');
+        }
+
+        // Ambil kursi sesuai studio jadwal.
         $seats = Seat::where('studio_id', $schedule->studio_id)
             ->orderBy('seat_number')
             ->get();
 
-        // Mengambil kursi yang sudah dipesan
+        // Ambil kursi yang sudah dipesan.
         $bookedSeats = Booking::where('schedule_id', $scheduleId)
             ->whereIn('status', ['Pending', 'Paid'])
             ->get(['seats'])
