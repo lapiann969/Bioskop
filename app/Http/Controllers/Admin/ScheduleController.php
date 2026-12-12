@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Schedule;
 use App\Models\Film;
 use App\Models\Studio;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -42,11 +43,20 @@ class ScheduleController extends Controller
         ]);
 
         $studio = Studio::findOrFail($validated['studio_id']);
+        $film = Film::findOrFail($validated['film_id']);
 
         $waktuTayang = $validated['show_date'] . ' ' . $validated['show_time'];
 
+        // Cek bentrok jadwal & pastikan film sebelumnya sudah selesai (Revisi 1, 2, & 5)
+        $pesanBentrok = $this->cekJadwalBentrok($studio, $film, $waktuTayang);
+        if ($pesanBentrok) {
+            return back()
+                ->withInput()
+                ->withErrors(['show_time' => $pesanBentrok]);
+        }
+
         Schedule::create([
-            'film_id' => $validated['film_id'],
+            'film_id' => $film->id,
             'studio_id' => $studio->id,
             'show_time' => $waktuTayang,
             'price' => $this->hargaStudio($studio->name),
@@ -83,8 +93,17 @@ class ScheduleController extends Controller
         ]);
 
         $studio = Studio::findOrFail($validated['studio_id']);
+        $film = Film::findOrFail($validated['film_id']);
 
         $waktuTayang = $validated['show_date'] . ' ' . $validated['show_time'];
+
+        // Cek bentrok jadwal kecuali jadwal yang sedang diedit
+        $pesanBentrok = $this->cekJadwalBentrok($studio, $film, $waktuTayang, $schedule->id);
+        if ($pesanBentrok) {
+            return back()
+                ->withInput()
+                ->withErrors(['show_time' => $pesanBentrok]);
+        }
 
         // Pertahankan harga lama jika studionya tidak berubah.
         $harga = $schedule->studio_id == $studio->id
@@ -92,7 +111,7 @@ class ScheduleController extends Controller
             : $this->hargaStudio($studio->name);
 
         $schedule->update([
-            'film_id' => $validated['film_id'],
+            'film_id' => $film->id,
             'studio_id' => $studio->id,
             'show_time' => $waktuTayang,
             'price' => $harga,
@@ -110,6 +129,43 @@ class ScheduleController extends Controller
         return redirect()
             ->route('admin.schedules.index')
             ->with('success', 'Jadwal berhasil dihapus!');
+    }
+
+    /**
+     * Validasi agar tidak ada jadwal bentrok di studio yang sama
+     * dan memastikan film sebelumnya sudah selesai diputar.
+     */
+    private function cekJadwalBentrok(Studio $studio, Film $filmBaru, string $waktuTayang, ?int $ignoreScheduleId = null): ?string
+    {
+        $jedaStudio = 0; // Ubah ke 15 jika ingin jeda bersih-bersih studio 15 menit
+        $durasiBaru = (int) ($filmBaru->duration ?? $filmBaru->runtime ?? 120);
+
+        $mulaiBaru = Carbon::parse($waktuTayang);
+        $selesaiBaru = $mulaiBaru->copy()->addMinutes($durasiBaru + $jedaStudio);
+
+        $jadwalDiStudio = Schedule::with('film')
+            ->where('studio_id', $studio->id)
+            ->whereBetween('show_time', [
+                $mulaiBaru->copy()->subDay()->startOfDay(),
+                $mulaiBaru->copy()->addDay()->endOfDay(),
+            ])
+            ->when($ignoreScheduleId, fn ($query) => $query->where('id', '!=', $ignoreScheduleId))
+            ->get();
+
+        foreach ($jadwalDiStudio as $jadwalLama) {
+            $durasiLama = (int) ($jadwalLama->film?->duration ?? $jadwalLama->film?->runtime ?? 120);
+            $mulaiLama = Carbon::parse($jadwalLama->show_time);
+            $selesaiLama = $mulaiLama->copy()->addMinutes($durasiLama + $jedaStudio);
+
+            // Terjadi bentrok jika rentang waktu saling beririsan
+            if ($mulaiBaru->lt($selesaiLama) && $selesaiBaru->gt($mulaiLama)) {
+                $judulFilm = $jadwalLama->film->title ?? 'Film lain';
+
+                return "Jadwal bentrok di {$studio->name}! Masih ada penayangan \"{$judulFilm}\" pukul {$mulaiLama->format('H:i')} - {$selesaiLama->format('H:i')} WIB (durasi {$durasiLama} menit).";
+            }
+        }
+
+        return null;
     }
 
     private function hargaStudio(string $namaStudio): int

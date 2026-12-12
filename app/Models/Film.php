@@ -18,6 +18,13 @@ class Film extends Model
         'status',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'duration' => 'integer',
+        ];
+    }
+
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class);

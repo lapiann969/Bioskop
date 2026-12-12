@@ -24,11 +24,13 @@
 
                     <div class="mb-3">
                         <label class="form-label">Pilih Film</label>
-                        <select name="film_id" class="form-select" required>
-                            <option value="">-- Pilih Film --</option>
+                        <select name="film_id" id="film_id" class="form-select" required>
+                            <option value="" data-duration="0">-- Pilih Film --</option>
                             @foreach ($films as $f)
-                                <option value="{{ $f->id }}" {{ old('film_id') == $f->id ? 'selected' : '' }}>
-                                    {{ $f->title }}
+                                <option value="{{ $f->id }}"
+                                    data-duration="{{ $f->duration ?? 120 }}"
+                                    {{ old('film_id') == $f->id ? 'selected' : '' }}>
+                                    {{ $f->title }} ({{ $f->duration ?? 120 }} Menit)
                                 </option>
                             @endforeach
                         </select>
@@ -36,7 +38,7 @@
 
                     <div class="mb-3">
                         <label class="form-label">Pilih Studio</label>
-                        <select name="studio_id" class="form-select" required>
+                        <select name="studio_id" id="studio_id" class="form-select" required>
                             <option value="">-- Pilih Studio --</option>
                             @foreach ($studios as $s)
                                 <option value="{{ $s->id }}" {{ old('studio_id') == $s->id ? 'selected' : '' }}>
@@ -56,8 +58,12 @@
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Jam Tayang (WIB)</label>
-                            <input type="time" name="show_time" class="form-control" value="{{ old('show_time') }}"
-                                required>
+                            <input type="time" name="show_time" id="show_time"
+                                class="form-control @error('show_time') is-invalid @enderror"
+                                value="{{ old('show_time') }}" required>
+                            <small id="estimasi_selesai" class="text-muted d-block mt-1">
+                                Estimasi selesai: -
+                            </small>
                         </div>
                     </div>
 
@@ -83,10 +89,14 @@
             </div>
         </div>
     </div>
+
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            const studioSelect = document.querySelector('[name="studio_id"]');
+            const filmSelect = document.getElementById('film_id');
+            const studioSelect = document.getElementById('studio_id');
+            const showTimeInput = document.getElementById('show_time');
             const priceInput = document.getElementById('price');
+            const estimasiText = document.getElementById('estimasi_selesai');
 
             const hargaStudio = {
                 'Studio 1': 35000,
@@ -94,11 +104,37 @@
                 'Studio VIP': 50000
             };
 
-            studioSelect.addEventListener('change', function() {
-                const namaStudio = this.options[this.selectedIndex].text.trim();
-
+            function updateHarga() {
+                if (!studioSelect.value) return;
+                const namaStudio = studioSelect.options[studioSelect.selectedIndex].text.trim();
                 priceInput.value = hargaStudio[namaStudio] ?? 35000;
-            });
+            }
+
+            function updateEstimasiSelesai() {
+                const selectedOption = filmSelect.options[filmSelect.selectedIndex];
+                const duration = parseInt(selectedOption?.dataset.duration || 0, 10);
+                const startTime = showTimeInput.value;
+
+                if (!duration || !startTime) {
+                    estimasiText.textContent = 'Estimasi selesai: -';
+                    return;
+                }
+
+                const [jam, menit] = startTime.split(':').map(Number);
+                const totalMenit = (jam * 60) + menit + duration;
+                const endJam = String(Math.floor(totalMenit / 60) % 24).padStart(2, '0');
+                const endMenit = String(totalMenit % 60).padStart(2, '0');
+
+                estimasiText.textContent = `Estimasi selesai: ${endJam}:${endMenit} WIB (${duration} menit)`;
+            }
+
+            studioSelect.addEventListener('change', updateHarga);
+            filmSelect.addEventListener('change', updateEstimasiSelesai);
+            showTimeInput.addEventListener('input', updateEstimasiSelesai);
+
+            // Jalankan saat halaman dimuat (berguna saat redirect kembali karena error bentrok)
+            updateHarga();
+            updateEstimasiSelesai();
         });
     </script>
 @endsection

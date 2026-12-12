@@ -26,7 +26,7 @@
                         <th class="py-3 px-4" width="70">No</th>
                         <th class="py-3 px-4">Film</th>
                         <th class="py-3 px-4">Studio</th>
-                        <th class="py-3 px-4">Tanggal & Jam</th>
+                        <th class="py-3 px-4">Tanggal & Jam Tayang</th>
                         <th class="py-3 px-4">Harga</th>
                         <th class="py-3 px-4 text-center" width="180">Aksi</th>
                     </tr>
@@ -35,11 +35,16 @@
                     @forelse($schedules as $schedule)
                         <tr>
                             <td class="px-4">{{ $loop->iteration }}</td>
-                            <td class="px-4 fw-bold">{{ $schedule->film->title ?? '-' }}</td>
+                            <td class="px-4">
+                                <div class="fw-bold">{{ $schedule->film->title ?? '-' }}</div>
+                                <small class="text-muted">
+                                    <i class="bi bi-clock me-1"></i>Durasi: {{ $schedule->film->duration ?? '-' }} Menit
+                                </small>
+                            </td>
                             <td class="px-4">{{ $schedule->studio->name ?? '-' }}</td>
                             <td class="px-4">
-                                {{ \Carbon\Carbon::parse($schedule->show_time)->format('d M Y') }} <br>
-                                <span class="badge bg-secondary">{{ \Carbon\Carbon::parse($schedule->show_time)->format('H:i') }} WIB</span>
+                                {{ $schedule->show_time->format('d M Y') }} <br>
+                                <span class="badge bg-secondary">{{ $schedule->time_range }}</span>
                             </td>
                             <td class="px-4">Rp {{ number_format($schedule->price, 0, ',', '.') }}</td>
                             <td class="px-4 text-center">

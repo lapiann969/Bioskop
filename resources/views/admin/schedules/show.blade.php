@@ -10,7 +10,7 @@
             <div>
                 <span class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Judul Film</span>
                 <p class="text-xl font-bold text-gray-800 mt-1">{{ $schedule->film->title ?? 'Film tidak ditemukan' }}</p>
-                <p class="text-sm text-gray-600">{{ $schedule->film->duration ?? '-' }} Menit</p>
+                <p class="text-sm text-gray-600">Durasi: {{ $schedule->film->duration ?? '-' }} Menit</p>
             </div>
             
             <!-- Info Studio -->
@@ -23,8 +23,8 @@
             <div>
                 <span class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Waktu Tayang</span>
                 <p class="text-lg text-gray-800 mt-1">
-                    {{ \Carbon\Carbon::parse($schedule->show_date)->translatedFormat('l, d F Y') }} <br>
-                    <span class="font-semibold text-purple-600">{{ \Carbon\Carbon::parse($schedule->show_time)->format('H:i') }} WIB</span>
+                    {{ $schedule->show_time->translatedFormat('l, d F Y') }} <br>
+                    <span class="font-semibold text-purple-600">{{ $schedule->time_range }}</span>
                 </p>
             </div>
 
