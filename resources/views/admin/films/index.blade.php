@@ -11,7 +11,7 @@
         </a>
     </div>
 
-    @if(session('success'))
+    @if (session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -32,13 +32,15 @@
                 <tbody>
                     @forelse($films as $key => $film)
                         <tr>
-                            <td class="px-4">{{ $key + 1 }}</td>
+                            <td class="px-4">{{ $films->firstItem() + $key }}</td>
                             <td class="px-4 fw-bold">{{ $film->title }}</td>
                             <td class="px-4 text-muted">{{ Str::limit($film->overview ?? 'Tidak ada ringkasan', 55) }}</td>
                             <td class="px-4 text-center">
-                                <a href="{{ route('admin.films.show', $film->id) }}" class="btn btn-info btn-sm text-white">Lihat</a>
+                                <a href="{{ route('admin.films.show', $film->id) }}"
+                                    class="btn btn-info btn-sm text-white">Lihat</a>
                                 <a href="{{ route('admin.films.edit', $film->id) }}" class="btn btn-warning btn-sm">Edit</a>
-                                <form action="{{ route('admin.films.destroy', $film->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus film ini?')">
+                                <form action="{{ route('admin.films.destroy', $film->id) }}" method="POST" class="d-inline"
+                                    onsubmit="return confirm('Yakin ingin menghapus film ini?')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
@@ -53,5 +55,8 @@
                 </tbody>
             </table>
         </div>
+    </div>
+    <div class="d-flex justify-content-center">
+        {{ $films->links('pagination::bootstrap-5') }}
     </div>
 @endsection

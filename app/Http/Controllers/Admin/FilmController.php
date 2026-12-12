@@ -10,7 +10,7 @@ class FilmController extends Controller
 {
     public function index()
     {
-        $films = Film::latest()->paginate(10);
+        $films = Film::latest()->paginate(20);
 
         return view('admin.films.index', compact('films'));
     }
