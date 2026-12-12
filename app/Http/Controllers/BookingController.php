@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\Seat;
 use App\Models\Schedule;
 use App\Models\Payment;
 use Illuminate\Http\Request;
@@ -25,18 +26,40 @@ class BookingController extends Controller
     // ==========================================
 
     public function index()
-{
-    $bookings = Booking::with(['schedule.film', 'payment'])
-        ->where('user_id', Auth::id())
-        ->latest()
-        ->get();
+    {
+        $bookings = Booking::with([
+            'schedule.film',
+            'schedule.studio',
+            'payment',
+        ])
+            ->where('user_id', Auth::id())
+            ->latest()
+            ->get();
 
-    return view('bookings.index', compact('bookings'))
-        ->with('toast', [
-            'type' => 'info',
-            'message' => 'Riwayat pemesanan berhasil dimuat.'
-        ]);
-}
+        // Ambil nama kursi berdasarkan ID yang tersimpan di booking.
+        $allSeatIds = $bookings
+            ->flatMap(fn($booking) => $booking->seats ?? [])
+            ->unique()
+            ->values();
+
+        $seatNames = Seat::whereIn('id', $allSeatIds)
+            ->pluck('seat_number', 'id');
+
+        // Siapkan kode kursi untuk setiap booking.
+        foreach ($bookings as $booking) {
+            $booking->seat_names = collect($booking->seats ?? [])
+                ->map(fn($seatId) => $seatNames[$seatId] ?? null)
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        return view('bookings.index', compact('bookings'))
+            ->with('toast', [
+                'type' => 'info',
+                'message' => 'Riwayat pemesanan berhasil dimuat.'
+            ]);
+    }
 
     // ==========================================
     // 2. MENAMPILKAN DETAIL BOOKING
@@ -75,10 +98,52 @@ class BookingController extends Controller
         ]);
 
         // 3. Ambil jadwal dan kursi.
-        $schedule = Schedule::with('film')
+        $schedule = Schedule::with(['film', 'studio'])
             ->findOrFail($request->schedule_id);
 
         $selectedSeats = $request->selected_seats;
+
+        // Pastikan kursi berasal dari studio pada jadwal yang dipilih.
+        $allowedSeatNumbers = [
+            'A1',
+            'A2',
+            'A3',
+            'A4',
+            'A5',
+            'A6',
+            'B1',
+            'B2',
+            'B3',
+            'B4',
+            'B5',
+            'B6',
+            'C5',
+            'C6',
+            'C7',
+            'C8',
+            'C9',
+            'C10',
+            'D1',
+            'D2',
+            'D3',
+            'D8',
+            'D9',
+            'D10',
+        ];
+
+        $validSeatsQuery = Seat::where('studio_id', $schedule->studio_id)
+            ->whereIn('id', $selectedSeats);
+
+        if ($schedule->studio?->name === 'Studio VIP') {
+            $validSeatsQuery->whereIn('seat_number', $allowedSeatNumbers);
+        }
+
+        if ($validSeatsQuery->count() !== count($selectedSeats)) {
+            return back()->with(
+                'error',
+                'Pilihan kursi tidak valid untuk studio ini. Silakan pilih kembali.'
+            );
+        }
 
         // Metode pembayaran simulasi.
         // Kanal pembayaran dipilih nanti di halaman checkout.
@@ -267,8 +332,7 @@ class BookingController extends Controller
 
         // 9. Arahkan ke checkout.
         return redirect()
-    ->route('checkout.show', $booking->booking_code);
-
+            ->route('checkout.show', $booking->booking_code);
     }
 
     public function selectPaymentChannel(Request $request, string $code)
@@ -360,12 +424,11 @@ class BookingController extends Controller
         }
 
         return redirect()
-    ->route('checkout.show', $code)
-    ->with('toast', [
-        'type' => 'success',
-        'message' => 'Metode pembayaran berhasil dipilih!'
-    ]);
-    
+            ->route('checkout.show', $code)
+            ->with('toast', [
+                'type' => 'success',
+                'message' => 'Metode pembayaran berhasil dipilih!'
+            ]);
     }
     // ==========================================
     // 4. MENAMPILKAN HALAMAN CHECKOUT
@@ -377,11 +440,18 @@ class BookingController extends Controller
         $booking = Booking::with([
             'schedule.film',
             'schedule.studio',
+            'bookingDetails.seat',
             'payment',
         ])
             ->where('booking_code', $code)
             ->where('user_id', Auth::id())
             ->firstOrFail();
+
+        $seatIds = collect($booking->seats ?? [])
+            ->map(fn($id) => (int) $id);
+
+        $booking->seat_names = \App\Models\Seat::whereIn('id', $seatIds)
+            ->pluck('seat_number', 'id');
 
         $componentsSdkKey = session(
             'components_sdk_key_' . $booking->booking_code

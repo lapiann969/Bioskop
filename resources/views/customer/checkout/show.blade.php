@@ -85,7 +85,7 @@
                     </span>
 
                     <span class="fw-bold text-warning">
-                        {{ implode(', ', $booking->seats ?? []) }}
+                      {{ collect($booking->seats ?? [])->map(fn ($id) => $booking->seat_names->get((int) $id))->filter()->implode(', ') ?: '-' }}
                     </span>
                 </div>
 

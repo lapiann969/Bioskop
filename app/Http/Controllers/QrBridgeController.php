@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Seat;
 use App\Models\Payment;
 use App\Models\Booking;
 use Illuminate\Http\JsonResponse;
@@ -58,12 +59,24 @@ class QrBridgeController extends Controller
 
         $booking = $payment->booking;
 
+        $seatIds = collect($booking->seats ?? [])
+            ->map(fn($id) => (int) $id);
+
+        $seatNames = Seat::whereIn('id', $seatIds)
+            ->pluck('seat_number', 'id');
+
+        $seatNumbers = $seatIds
+            ->map(fn($id) => $seatNames->get($id))
+            ->filter()
+            ->values()
+            ->all();
+
         return response()->json([
             'success' => true,
             'data' => [
                 'booking_code' => $booking->booking_code,
                 'film_title' => $booking->schedule?->film?->title,
-                'seats' => $booking->seats ?? [],
+                'seats' => $seatNumbers,
                 'total_tickets' => $booking->total_tickets,
                 'total_amount' => (string) $payment->amount,
                 'currency' => 'IDR',

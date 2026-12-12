@@ -216,6 +216,83 @@
 
     @stack('styles')
 
+    <style>
+        @media print {
+            @page {
+                size: A4;
+                margin: 10mm;
+            }
+
+            /* Sembunyikan semua bagian layout */
+            body>* {
+                display: none !important;
+            }
+
+            /* Tampilkan hanya area konten utama */
+            body>main {
+                display: block !important;
+                position: static !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            /* Sembunyikan seluruh isi main terlebih dahulu */
+            body>main * {
+                visibility: hidden !important;
+            }
+
+            /* Tampilkan kartu E-Ticket saja */
+            body>main .ticket-card,
+            body>main .ticket-card * {
+                visibility: visible !important;
+            }
+
+            /* Atur posisi tiket */
+            body>main .ticket-container {
+                position: absolute !important;
+                top: 0 !important;
+                left: 0 !important;
+                width: 100% !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            body>main .ticket-card {
+                width: 100% !important;
+                margin: 0 !important;
+                background: white !important;
+                color: black !important;
+                border: 2px solid black !important;
+                box-shadow: none !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            body>main .ticket-header {
+                background: #eab308 !important;
+                color: black !important;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            body>main .ticket-label {
+                color: #555 !important;
+            }
+
+            body>main .ticket-value,
+            body>main .ticket-code {
+                color: black !important;
+            }
+
+            body>main .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+
+
 </head>
 
 <body>

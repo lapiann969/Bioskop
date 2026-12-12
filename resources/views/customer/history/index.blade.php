@@ -80,7 +80,7 @@
                                 </span>
 
                                 <div class="text-warning fw-semibold">
-                                    {{ implode(', ', $booking->seats ?? []) ?: '-' }}
+                                   {{ implode(', ', $booking->seat_names ?? []) ?: '-' }}
                                 </div>
                             </div>
 

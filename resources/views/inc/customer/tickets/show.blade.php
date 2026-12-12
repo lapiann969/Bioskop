@@ -51,27 +51,78 @@
             display: block;
         }
 
+
         @media print {
-            body {
-                background: white !important;
+            @page {
+                size: A4;
+                margin: 10mm;
             }
 
+            html,
+            body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                min-height: 0 !important;
+            }
+
+            /* Sembunyikan seluruh elemen halaman */
+            body * {
+                visibility: hidden !important;
+            }
+
+            /* Tampilkan hanya kartu e-ticket */
+            .ticket-card,
+            .ticket-card * {
+                visibility: visible !important;
+            }
+
+            /* Posisikan tiket di halaman cetak */
             .ticket-container {
-                padding-top: 20px;
+                position: absolute !important;
+                top: 0 !important;
+                left: 0 !important;
+                width: 100% !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .ticket-card {
+                position: relative !important;
+                width: 100% !important;
+                margin: 0 auto !important;
+                color: black !important;
+                background: white !important;
+                border: 2px solid black !important;
+                border-radius: 12px !important;
+                box-shadow: none !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            .ticket-header {
+                background: #eab308 !important;
+                color: black !important;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            .ticket-label {
+                color: #555 !important;
+            }
+
+            .ticket-value,
+            .ticket-code {
+                color: black !important;
+            }
+
+            .ticket-qr {
+                background: white !important;
             }
 
             .no-print {
                 display: none !important;
-            }
-
-            .ticket-card {
-                color: black;
-                background: white;
-                border: 2px solid black;
-            }
-
-            .ticket-label {
-                color: #555;
             }
         }
     </style>
